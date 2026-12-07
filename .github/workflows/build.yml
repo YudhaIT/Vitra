@@ -3,6 +3,9 @@ name: Build APK
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -41,7 +44,6 @@ jobs:
           cp native/YTMusicPlugin.java android/app/src/main/java/com/vitra/music/
           cp native/MediaPlaybackService.java android/app/src/main/java/com/vitra/music/
 
-          # Tambah JitPack ke build.gradle root
           python3 - << 'PY'
           with open("android/build.gradle", "r") as f:
               g = f.read()
@@ -50,7 +52,6 @@ jobs:
               with open("android/build.gradle", "w") as f:
                   f.write(g)
 
-          # Patch android/app/build.gradle (NewPipeExtractor + Media3 + Desugaring)
           with open("android/app/build.gradle", "r") as f:
               ag = f.read()
           if "NewPipeExtractor" not in ag:
@@ -69,7 +70,6 @@ jobs:
               with open("android/app/build.gradle", "w") as f:
                   f.write(ag)
 
-          # Patch AndroidManifest.xml (Permissions + Service)
           mf_path = "android/app/src/main/AndroidManifest.xml"
           with open(mf_path, "r") as f:
               mf = f.read()
@@ -93,9 +93,17 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../Vitra.apk
 
-      - name: Upload APK
+      - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Vitra-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: Vitra.apk
+
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Vitra v1.0.${{ github.run_number }}
+          files: Vitra.apk
