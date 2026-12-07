@@ -18,6 +18,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 import org.schabi.newpipe.extractor.Image;
 import org.schabi.newpipe.extractor.InfoItem;
+import org.schabi.newpipe.extractor.MediaFormat;
 import org.schabi.newpipe.extractor.NewPipe;
 import org.schabi.newpipe.extractor.ServiceList;
 import org.schabi.newpipe.extractor.downloader.Downloader;
@@ -28,7 +29,6 @@ import org.schabi.newpipe.extractor.localization.Localization;
 import org.schabi.newpipe.extractor.search.SearchExtractor;
 import org.schabi.newpipe.extractor.stream.AudioStream;
 import org.schabi.newpipe.extractor.stream.DeliveryMethod;
-import org.schabi.newpipe.extractor.stream.MediaFormat;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.extractor.stream.StreamInfoItem;
 
@@ -114,7 +114,7 @@ public class YTMusicPlugin extends Plugin {
                 for (InfoItem it : items) {
                     if (!(it instanceof StreamInfoItem)) continue;
                     StreamInfoItem s = (StreamInfoItem) it;
-                    if (s.getDuration() <= 0) continue; // skip live stream
+                    if (s.getDuration() <= 0) continue;
                     String art = "";
                     List<Image> thumbs = s.getThumbnails();
                     if (thumbs != null && !thumbs.isEmpty()) {
