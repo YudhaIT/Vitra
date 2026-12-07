@@ -106,10 +106,13 @@ public class YTMusicPlugin extends Plugin {
         pool.execute(() -> {
             try {
                 ensureNewPipe();
-                List<InfoItem> items = runSearch(q, Collections.singletonList("music_songs"));
-                if (items.isEmpty()) {
-                    items = runSearch(q, Collections.emptyList());
-                }
+                List<InfoItem> items = Collections.emptyList();
+try {
+    items = runSearch(q, Collections.singletonList("music_songs"));
+} catch (Exception ignored) {}
+if (items.isEmpty()) {
+    items = runSearch(q, Collections.emptyList());
+}
                 JSArray arr = new JSArray();
                 for (InfoItem it : items) {
                     if (!(it instanceof StreamInfoItem)) continue;
