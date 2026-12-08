@@ -2,7 +2,7 @@
   "appId": "com.vitra.music",
   "appName": "Vitra",
   "webDir": "www",
-  "backgroundColor": "#070709",
+  "backgroundColor": "#0A0908",
   "plugins": {
     "CapacitorHttp": {
       "enabled": true
