@@ -1,57 +1,75 @@
 name: Build APK
-
 on:
   push:
     branches: [main, master]
   workflow_dispatch:
-
 permissions:
   contents: write
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-
-      - name: Prepare web & Capacitor
+      - name: Install
+        run: npm install
+      - name: Siapkan web dan proyek Android
+        env:
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+          JAMENDO_ID: ${{ secrets.JAMENDO_ID }}
         run: |
-          npm install
           mkdir -p www
           cp index.html www/index.html
-          [ -f icon.png ] && cp icon.png www/ || true
-          sed -i "s|__GEMINI_KEY__|${{ secrets.GEMINI_KEY }}|g" www/index.html
-          sed -i "s|__JAMENDO_ID__|${{ secrets.JAMENDO_ID }}|g" www/index.html
-          if [ ! -d android ]; then npx cap add android; fi
-          npx cap sync android
-          node scripts/patch-android.js
-
+          sed -i "s|__GEMINI_KEY__|${GEMINI_KEY}|" www/index.html
+          sed -i "s|__JAMENDO_ID__|${JAMENDO_ID}|" www/index.html
+          cp node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2 www/serif-i.woff2 || echo 'font serif italic tidak ketemu'
+          cp node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2 www/serif.woff2 || echo 'font serif tidak ketemu'
+          cp node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2 www/brico.woff2 || echo 'font bricolage tidak ketemu'
+          npx cap add android
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <application#' android/app/src/main/AndroidManifest.xml
+      - name: Pasang ikon
+        continue-on-error: true
+        run: |
+          python3 -m pip install --break-system-packages pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw
+          import os
+          res='android/app/src/main/res'
+          leg={'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}
+          fgs={'mdpi':108,'hdpi':162,'xhdpi':216,'xxhdpi':324,'xxxhdpi':432}
+          ic=Image.open('icon.png').convert('RGBA'); fg=Image.open('icon-fg.png').convert('RGBA')
+          for d in leg:
+              dr=res+'/mipmap-'+d
+              os.makedirs(dr,exist_ok=True)
+              a=ic.resize((leg[d],leg[d]),Image.LANCZOS)
+              a.save(dr+'/ic_launcher.png')
+              m=Image.new('L',a.size,0)
+              ImageDraw.Draw(m).ellipse((0,0,a.size[0]-1,a.size[1]-1),fill=255)
+              r=Image.new('RGBA',a.size,(0,0,0,0))
+              r.paste(a,(0,0),m)
+              r.save(dr+'/ic_launcher_round.png')
+              fg.resize((fgs[d],fgs[d]),Image.LANCZOS).save(dr+'/ic_launcher_foreground.png')
+          open(res+'/values/ic_launcher_background.xml','w').write('<?xml version="1.0" encoding="utf-8"?><resources><color name="ic_launcher_background">#0A0908</color></resources>')
+          print('ICON OK')
+          PY
       - name: Build APK
         run: |
+          npx cap sync android
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../Vitra.apk
-
-      - name: Upload Artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: Vitra-APK
-          path: Vitra.apk
-
-      - name: Publish to Releases
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="v1.0.${{ github.run_number }}"
-          gh release create "$TAG" Vitra.apk --title "Vitra $TAG" --notes "Vitra APK build $TAG" || \
-          gh release upload "$TAG" Vitra.apk --clobber
+          name: vitra-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Vitra v${{ github.run_number }}
+          files: android/app/build/outputs/apk/debug/app-debug.apk
